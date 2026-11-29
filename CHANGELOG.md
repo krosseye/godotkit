@@ -2,6 +2,37 @@
 
 <!-- version list -->
 
+## v0.12.1 (2026-11-29)
+
+### Bug Fixes
+
+- Detect 32 bit Windows
+  ([`b023680`](https://github.com/krosseye/godotkit/commit/b023680b16dd1257c8cd6434f262b0237c526ad7))
+
+- Don't leave project.godot.lock in projects
+  ([`5afb06a`](https://github.com/krosseye/godotkit/commit/5afb06a2d9bc0b20b5c0ccaac68eec213b6f58d8))
+
+- Keep icon names and never overwrite project files
+  ([`a24d910`](https://github.com/krosseye/godotkit/commit/a24d9101878fe213b2853c487fb98c4e05281c23))
+
+### Chores
+
+- **deps-dev**: Bump mkdocs-material from 9.8.0 to 9.8.2
+  ([`ac7d5b0`](https://github.com/krosseye/godotkit/commit/ac7d5b044479c70a17a99023b0b2d10724488155))
+
+- **deps-dev**: Bump prek from 0.5.9 to 0.5.11
+  ([`c182927`](https://github.com/krosseye/godotkit/commit/c1829272c53714672c0eb3c1d82326f92c512c8c))
+
+- **deps-dev**: Bump pytest-mock from 3.15.1 to 3.17.0
+  ([`10c29ac`](https://github.com/krosseye/godotkit/commit/10c29ace0e63f68bad6a9629293a21126f07756b))
+
+- **deps-dev**: Bump python-semantic-release from 10.4.1 to 10.7.0
+  ([`39c7b93`](https://github.com/krosseye/godotkit/commit/39c7b93820b02d1e2fdb0917c5d0b636b7d398ba))
+
+- **deps-dev**: Bump ruff from 0.17.3 to 0.17.6
+  ([`07151a2`](https://github.com/krosseye/godotkit/commit/07151a2c2b0df1f8aeae140607ffc2da7d4cfee3))
+
+
 ## v0.12.0 (2026-11-24)
 
 ### Features
