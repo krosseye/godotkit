@@ -1,3 +1,4 @@
+import filecmp
 import logging
 import os
 import re
@@ -263,10 +264,9 @@ def create(
     project_dir.mkdir(parents=True, exist_ok=True)
     (project_dir / "addons").mkdir(exist_ok=True)
 
-    icon_filename = None
+    icon_res_path = None
     if icon_path and icon_path.is_file():
-        icon_filename = f"icon{icon_path.suffix}"
-        shutil.copy(icon_path, project_dir / icon_filename)
+        icon_res_path = _place_icon(project_dir, icon_path)
 
     with open(project_file, "x", encoding="utf-8", newline="\n") as f:
         f.write(f"{GODOT_FILE_HEADER}\n\n")
@@ -281,8 +281,8 @@ def create(
             if tags:
                 f.write(f"config/tags={_packed(tags)}\n")
 
-        if icon_filename:
-            f.write(f"config/icon={_quote(f'res://{icon_filename}')}\n")
+        if icon_res_path:
+            f.write(f"config/icon={_quote(icon_res_path)}\n")
 
         f.write("\n")
 
@@ -509,9 +509,34 @@ def set_engine_version(project_path: Path, engine_version: GodotVersion):
         f.write(f"{engine_version}\n")
 
 
+def _place_icon(project_dir: Path, icon_path: Path) -> str:
+    """Return the icon's `res://` path, copying it into the project if needed.
+
+    An icon inside the project is used in place. One outside is copied to the
+    project root under its own name; if a different file has that name, it
+    gets `-2`, `-3`, … instead. Nothing in the project is overwritten.
+    """
+    project_dir, icon_path = project_dir.resolve(), icon_path.resolve()
+    if icon_path.is_relative_to(project_dir):
+        return f"res://{icon_path.relative_to(project_dir).as_posix()}"
+
+    dest = project_dir / icon_path.name
+    n = 2
+    while dest.exists() and not (
+        dest.is_file() and filecmp.cmp(dest, icon_path, shallow=False)
+    ):
+        dest = project_dir / f"{icon_path.stem}-{n}{icon_path.suffix}"
+        n += 1
+    if not dest.exists():
+        shutil.copy2(icon_path, dest)
+    return f"res://{dest.name}"
+
+
 def set_project_icon(project_path: Path, icon_path: Path):
     """
-    Copies the provided icon to the project directory.
+    Sets the project icon. An icon inside the project is used in place; one
+    outside is copied to the project root under its own name, with `-2`,
+    `-3`, … added if a different file already has that name.
 
     Args:
         project_path (Path): Path to the project file.
@@ -520,27 +545,11 @@ def set_project_icon(project_path: Path, icon_path: Path):
     Raises:
         FileNotFoundError: If the provided path is not a valid file.
     """
-    project_path = project_path.resolve()
-    icon_path = icon_path.resolve()
-
     if not project_path.is_file():
         raise FileNotFoundError(f"Project file not found: {project_path}")
 
     if not icon_path.is_file():
         raise FileNotFoundError(f"Source icon file not found: {icon_path}")
 
-    project_root_directory = project_path.parent
-    destination_icon_path = project_root_directory / f"icon{icon_path.suffix}"
-
-    if destination_icon_path.exists() and destination_icon_path.samefile(icon_path):
-        return
-
-    for p in project_root_directory.glob("icon.*"):
-        if p.is_file():
-            p.unlink()
-
-    shutil.copy2(icon_path, destination_icon_path)
-
-    write_properties(
-        project_path, {"config/icon": _quote(f"res://{destination_icon_path.name}")}
-    )
+    res_path = _place_icon(project_path.parent, icon_path)
+    write_properties(project_path, {"config/icon": _quote(res_path)})

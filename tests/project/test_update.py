@@ -150,7 +150,7 @@ class TestMissingAndCleared:
 
         assert "icon_path" not in read(path)
         assert "config/icon" not in path.read_text("utf-8")
-        assert (tmp_path / "p" / "icon.png").exists()
+        assert (tmp_path / "p" / "src.png").exists()
 
     def test_write_properties_removes_multiline_value(self, tmp_path: Path):
         path = tmp_path / "project.godot"
@@ -160,6 +160,67 @@ class TestMissingAndCleared:
         )
         write_properties(path, {"config/description": None, "config/missing": None})
         assert path.read_text("utf-8") == '[application]\n\nconfig/name="A"\n'
+
+
+class TestSetIcon:
+    @pytest.fixture
+    def project(self, tmp_path: Path) -> Path:
+        create(tmp_path / "p", "Demo")  # writes no config/icon
+        return tmp_path / "p" / "project.godot"
+
+    def _set(self, project: Path, icon: Path) -> Path | None:
+        update(project, {"icon_path": icon})
+        return read(project)["icon_path"]
+
+    def test_icon_inside_project_is_used_in_place(self, project: Path):
+        icon = project.parent / "art" / "Logo.PNG"
+        icon.parent.mkdir()
+        icon.write_bytes(b"png")
+
+        assert self._set(project, icon) == icon.resolve()
+        assert 'config/icon="res://art/Logo.PNG"' in project.read_text("utf-8")
+        assert sorted(p.name for p in project.parent.iterdir()) == [
+            "addons",
+            "art",
+            "project.godot",
+        ]
+
+    def test_outside_icon_is_copied_under_its_own_name(
+        self, project: Path, tmp_path: Path
+    ):
+        (project.parent / "icon.svg").write_text("<svg/>")
+        logo = tmp_path / "logo.png"
+        logo.write_bytes(b"png")
+
+        assert self._set(project, logo) == (project.parent / "logo.png").resolve()
+        assert (project.parent / "icon.svg").read_text() == "<svg/>"
+
+    def test_identical_file_is_reused(self, project: Path, tmp_path: Path):
+        logo = tmp_path / "logo.png"
+        logo.write_bytes(b"png")
+        self._set(project, logo)
+
+        assert self._set(project, logo) == (project.parent / "logo.png").resolve()
+        assert not (project.parent / "logo-2.png").exists()
+
+    def test_name_clash_gets_numbered_copy(self, project: Path, tmp_path: Path):
+        (project.parent / "logo.png").write_bytes(b"sprite")
+        (project.parent / "logo-2.png").write_bytes(b"other")
+        logo = tmp_path / "logo.png"
+        logo.write_bytes(b"png")
+
+        assert self._set(project, logo) == (project.parent / "logo-3.png").resolve()
+        assert (project.parent / "logo.png").read_bytes() == b"sprite"
+        assert (project.parent / "logo-2.png").read_bytes() == b"other"
+        assert (project.parent / "logo-3.png").read_bytes() == b"png"
+
+    def test_create_copies_icon_under_its_own_name(self, tmp_path: Path):
+        logo = tmp_path / "logo.png"
+        logo.write_bytes(b"png")
+        create(tmp_path / "p", "Demo", icon_path=logo)
+
+        icon = read(tmp_path / "p" / "project.godot")["icon_path"]
+        assert icon == (tmp_path / "p" / "logo.png").resolve()
 
 
 @pytest.mark.parametrize("nl", ["\n", "\r\n"], ids=["lf", "crlf"])
