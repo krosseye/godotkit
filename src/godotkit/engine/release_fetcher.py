@@ -207,6 +207,7 @@ def detect_architecture() -> str:
     mapping = {
         "amd64": "x86_64",
         "x86_64": "x86_64",
+        "x86": "x86",
         "i686": "x86",
         "i386": "x86",
         "arm64": "arm64",
@@ -327,7 +328,7 @@ class GodotFetcher:
                 releases, key=lambda r: (r.published_at, r.version), reverse=True
             )
 
-        return releases[:max_releases] if max_releases else releases
+        return releases[:max_releases]
 
     def _fetch_all(self, use_disk_cache: bool = True) -> list[GodotRelease]:
         cache_file = self.cache_dir / "godot_builds.json"

@@ -126,6 +126,7 @@ class TestDetectArchitecture:
             ("aarch64", "arm64"),
             ("armv7l", "arm32"),
             ("i686", "x86"),
+            ("x86", "x86"),
         ],
     )
     def test_detect_architecture_returns_expected_arch(
@@ -427,6 +428,10 @@ class TestGodotFetcherReleaseFetching:
         setup_mock_response(mock_fetcher, [MOCK_RELEASES[::-1]])
         releases = mock_fetcher.fetch_releases(stable_only=False, max_releases=1)
         assert [r.tag for r in releases] == ["4.1.1-stable"]
+
+    def test_fetch_releases_with_max_releases_zero_returns_nothing(self, mock_fetcher):
+        setup_mock_response(mock_fetcher, [MOCK_RELEASES])
+        assert mock_fetcher.fetch_releases(stable_only=False, max_releases=0) == []
 
     def test_fetch_releases_cache_ignores_previous_filters(self, mock_fetcher):
         setup_mock_response(mock_fetcher, [MOCK_RELEASES])
