@@ -7,8 +7,6 @@ import tempfile
 from pathlib import Path
 from typing import Optional, TypedDict
 
-from filelock import FileLock
-
 from .._common.git import git_installed, init_repo
 from ..engine.version_parsing import GodotVersion
 from ..exceptions import GitError, VersionFileError
@@ -398,60 +396,58 @@ def write_properties(
         ]
         pending.clear()
 
-    lock_path = project_path.with_suffix(project_path.suffix + ".lock")
-    with FileLock(lock_path):
-        with open(project_path, "r", encoding="utf-8", newline="") as f:
-            lines = f.readlines()
+    with open(project_path, "r", encoding="utf-8", newline="") as f:
+        lines = f.readlines()
 
-        nl = "\r\n" if lines and lines[0].endswith("\r\n") else "\n"
-        if lines and not lines[-1].endswith("\n"):
-            lines[-1] += nl
+    nl = "\r\n" if lines and lines[0].endswith("\r\n") else "\n"
+    if lines and not lines[-1].endswith("\n"):
+        lines[-1] += nl
 
-        target_section_header = f"[{category}]"
-        pending = dict(properties)
-        updated_lines: list[str] = []
-        is_inside_target_section = False
+    target_section_header = f"[{category}]"
+    pending = dict(properties)
+    updated_lines: list[str] = []
+    is_inside_target_section = False
 
-        i = 0
-        while i < len(lines):
-            line = lines[i]
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        stripped_line = line.strip()
+
+        if stripped_line.startswith("[") and stripped_line.endswith("]"):
+            if is_inside_target_section and pending:
+                insert_pending(updated_lines)
+            is_inside_target_section = stripped_line == target_section_header
+            updated_lines.append(line)
+            continue
+
+        block = [line]
+        key, sep, value = stripped_line.partition("=")
+        while sep and _is_unterminated(value) and i < len(lines):
+            value += lines[i]
+            block.append(lines[i])
             i += 1
-            stripped_line = line.strip()
 
-            if stripped_line.startswith("[") and stripped_line.endswith("]"):
-                if is_inside_target_section and pending:
-                    insert_pending(updated_lines)
-                is_inside_target_section = stripped_line == target_section_header
-                updated_lines.append(line)
-                continue
+        key = key.strip()
+        if is_inside_target_section and sep and key in pending:
+            new_value = pending.pop(key)
+            if new_value is not None:
+                updated_lines.append(f"{key}={new_value}{nl}")
+        else:
+            updated_lines.extend(block)
 
-            block = [line]
-            key, sep, value = stripped_line.partition("=")
-            while sep and _is_unterminated(value) and i < len(lines):
-                value += lines[i]
-                block.append(lines[i])
-                i += 1
+    if any(v is not None for v in pending.values()):
+        if not is_inside_target_section:
+            updated_lines.append(f"{nl}{target_section_header}{nl}")
+        insert_pending(updated_lines)
 
-            key = key.strip()
-            if is_inside_target_section and sep and key in pending:
-                new_value = pending.pop(key)
-                if new_value is not None:
-                    updated_lines.append(f"{key}={new_value}{nl}")
-            else:
-                updated_lines.extend(block)
+    with tempfile.NamedTemporaryFile(
+        "w", delete=False, encoding="utf-8", newline="", dir=project_path.parent
+    ) as tf:
+        temp_name = tf.name
+        tf.writelines(updated_lines)
 
-        if any(v is not None for v in pending.values()):
-            if not is_inside_target_section:
-                updated_lines.append(f"{nl}{target_section_header}{nl}")
-            insert_pending(updated_lines)
-
-        with tempfile.NamedTemporaryFile(
-            "w", delete=False, encoding="utf-8", newline="", dir=project_path.parent
-        ) as tf:
-            temp_name = tf.name
-            tf.writelines(updated_lines)
-
-        os.replace(temp_name, project_path)
+    os.replace(temp_name, project_path)
 
 
 def read_engine_version(project_path: Path) -> GodotVersion | None:

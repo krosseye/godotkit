@@ -9,7 +9,7 @@ authors = [
   { name = "KROSSEYE", email = "30990184+KROSSEYE@users.noreply.github.com" },
 ]
 requires-python = ">=3.11"
-dependencies = ["filelock>=4.0,<5.0.0", "httpx>=0.28,<1.0.0"]
+dependencies = ["httpx>=0.28,<1.0.0"]
 
 [project.urls]
 Homepage = "https://github.com/krosseye/godotkit"
