@@ -31,7 +31,7 @@ jobs:
         run: uv sync --locked --all-extras
 
       - name: Build documentation
-        run: uv run mkdocs build
+        run: uv run --locked zensical build --clean
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
